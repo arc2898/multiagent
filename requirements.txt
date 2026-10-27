@@ -1,0 +1,10 @@
+# MultiAgent - install with:  python -m pip install -r requirements.txt
+requests>=2.28
+rich>=13
+textual>=6.0
+pillow>=9
+tzdata; sys_platform == "win32"
+
+# Optional (voice input and faster screenshots) - remove the leading # to install:
+# mss>=9
+# sounddevice>=0.4
