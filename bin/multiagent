@@ -1,0 +1,68 @@
+#!/bin/sh
+# ============================================================================
+#  MultiAgent launcher for Linux, macOS and WSL.
+#  Run add-to-path.sh once (in the folder above this one), then type "multiagent" in any new terminal.
+#    multiagent                       open the app in the current folder
+#    multiagent -w ~/project          work in another folder
+#    multiagent --help                all options
+#  Which Python runs it (first match):  $MULTIAGENT_PYTHON  >  the private environment add-to-path.sh made
+#  (~/.local/share/multiagent/venv)  >  the first python3 / python that has the packages  >  any python3.
+# ============================================================================
+
+# Where is this file really? add-to-path.sh puts a symlink to it in ~/.local/bin, so follow links.
+self=$0
+while [ -h "$self" ]; do
+    dir=$(cd "$(dirname "$self")" && pwd -P)
+    link=$(readlink "$self")
+    case $link in
+        /*) self=$link ;;
+        *) self=$dir/$link ;;
+    esac
+done
+MA_ROOT=$(cd "$(dirname "$self")/.." 2>/dev/null && pwd -P)
+if [ -z "$MA_ROOT" ] || [ ! -f "$MA_ROOT/multiagent/__main__.py" ]; then
+    echo "MultiAgent's files were not found next to this launcher. Extract the whole zip first." >&2
+    exit 1
+fi
+
+case ${1:-} in
+    --add-to-path) exec sh "$MA_ROOT/add-to-path.sh" ;;
+    --remove-from-path) exec sh "$MA_ROOT/add-to-path.sh" remove ;;
+esac
+
+has_packages() { "$1" -c 'import requests, rich, textual' >/dev/null 2>&1; }
+
+PY=${MULTIAGENT_PYTHON:-}
+venv_python=${XDG_DATA_HOME:-$HOME/.local/share}/multiagent/venv/bin/python
+if [ -z "$PY" ] && [ -x "$venv_python" ]; then
+    PY=$venv_python
+fi
+if [ -z "$PY" ]; then
+    for c in python3 python; do
+        if command -v "$c" >/dev/null 2>&1 && has_packages "$c"; then
+            PY=$c
+            break
+        fi
+    done
+fi
+if [ -z "$PY" ]; then          # none has the packages yet: use one that runs, so MultiAgent can say what to install
+    for c in python3 python; do
+        if command -v "$c" >/dev/null 2>&1; then
+            PY=$c
+            break
+        fi
+    done
+fi
+if [ -z "$PY" ]; then
+    echo "Python 3.9 or newer was not found. Install it (for example: sudo apt install python3 python3-venv) and try again." >&2
+    exit 1
+fi
+
+# The app lives in MA_ROOT: put it on Python's import path for this run only.
+PYTHONPATH=$MA_ROOT${PYTHONPATH:+:$PYTHONPATH}
+export PYTHONPATH
+# Python 3.11+: don't let files in your project folder shadow the app's packages (older Pythons: __main__.py does it).
+PYTHONSAFEPATH=1
+export PYTHONSAFEPATH
+
+exec "$PY" -m multiagent "$@"
