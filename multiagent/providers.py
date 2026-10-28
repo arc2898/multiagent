@@ -320,3 +320,4 @@ def build_provider(name: str, cfg: dict) -> Provider:
     return KINDS[kind](name, base, timeout=cfg.get("timeout", 120), extra_headers=cfg.get("headers"),
                        effort_param=cfg.get("effort_param", "reasoning_effort") or None,
                        image_format=cfg.get("image_format", "openai"), send_tool_name=cfg.get("send_tool_name"))
+# Updated 2026-10-28
