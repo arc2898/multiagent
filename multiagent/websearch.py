@@ -140,3 +140,4 @@ def fetch_url(url: str, max_chars: int = 8000, start: int = 0, allow_private: bo
     tail = f"\n...[{total - start - max_chars} more chars; call again with start={start + max_chars}]" \
         if total > start + max_chars else ""
     return f"{chunk}{tail}" if chunk else "(empty page)"
+# Updated 2026-10-28
