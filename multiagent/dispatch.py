@@ -235,3 +235,4 @@ def own_words(message: dict, attachments: bool = False) -> str:
     if not attachments and isinstance(typed, str):
         return typed
     return plain_request(text_of(message.get("content")).strip())
+# Updated 2026-10-28
