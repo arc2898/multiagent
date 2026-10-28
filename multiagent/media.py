@@ -323,3 +323,4 @@ class Speaker:
         if p and p.poll() is None:
             p.terminate()
         self._proc = None
+# Updated 2026-10-28
