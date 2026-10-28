@@ -71,3 +71,4 @@ def traits(model: str, vision: bool = False) -> str:
     bits = [TIER_WORD[p.tier]] + (["thinking"] if p.think else []) + (["code"] if p.code else []) \
         + (["vision"] if vision else [])
     return ", ".join(bits)
+# Updated 2026-10-28
