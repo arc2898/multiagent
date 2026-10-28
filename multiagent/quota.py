@@ -492,3 +492,4 @@ class QuotaManager:
                 if left > 0:
                     out.append(f"{p}/{m} is paused for {fmt_wait(left)} ({self.pause_why.get((p, m), 'it kept failing')})")
         return out
+# Updated 2026-10-28
