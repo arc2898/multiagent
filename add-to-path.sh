@@ -270,3 +270,4 @@ fi
 say "    multiagent"
 say "or, to work in a project folder:  multiagent -w ~/path/to/project"
 [ "$PACKAGES_FAILED" = 0 ]
+# Updated 2026-10-28
