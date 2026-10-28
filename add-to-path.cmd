@@ -30,3 +30,4 @@ echo Extract the whole zip first, then run add-to-path.cmd from the extracted fo
 echo.
 pause
 exit /b 1
+rem Updated 2026-10-28
