@@ -195,3 +195,4 @@ def main(remove: bool = False, quiet: bool = False) -> int:
     if rc == 0 and not remove:
         _offer_packages(quiet)
     return rc
+# Updated 2026-10-28
