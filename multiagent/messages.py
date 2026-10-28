@@ -57,3 +57,4 @@ def strip_old_images(messages: list[dict], keep: int = 2) -> None:
 
 def content_chars(content) -> int:
     return len(text_of(content))
+# Updated 2026-10-28
