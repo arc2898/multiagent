@@ -620,3 +620,4 @@ class Session:
                 return f"error: could not read result ({e}); response was: {str(data)[:400]}"
             return f"saved {out.relative_to(self.workdir)}"
         return fn
+# Updated 2026-10-28
