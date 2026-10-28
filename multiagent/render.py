@@ -153,3 +153,4 @@ def quota_table(snap: list[dict], pinned: str | None = None, detail: bool = Fals
     for _, cells in rows:
         t.add_row(*cells)
     return t
+# Updated 2026-10-28
