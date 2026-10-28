@@ -70,3 +70,4 @@ def css_variables(name: str) -> str:
     """The scheme as CSS custom properties (the web dashboard)."""
     s = SCHEMES[parse_theme(name)]
     return "".join(f"--{k}:{v};" for k, v in s.items() if k != "dark") + f"color-scheme:{'dark' if s['dark'] else 'light'};"
+# Updated 2026-10-28
