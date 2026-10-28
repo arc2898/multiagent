@@ -597,3 +597,4 @@ def load_custom(dirs: list[Path]) -> dict[str, Command]:
             out[name] = Command(name, meta.get("help", "custom command"), fn, "[text]" if "$ARGS" in body else "",
                                 slow=True, group="agent")
     return out
+# Updated 2026-10-28
