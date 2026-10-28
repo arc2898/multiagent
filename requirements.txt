@@ -8,3 +8,4 @@ tzdata; sys_platform == "win32"
 # Optional (voice input and faster screenshots) - remove the leading # to install:
 # mss>=9
 # sounddevice>=0.4
+# Updated 2026-10-28
