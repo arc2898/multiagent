@@ -468,3 +468,4 @@ def load_config(path: str | None, log=print, vault: Vault | None = None, prefs: 
     if path:
         raise SystemExit(f"Config file not found: {path}")
     return Config(DEFAULT_CONFIG, log, vault, prefs)
+# Updated 2026-10-28
