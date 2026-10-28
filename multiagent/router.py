@@ -384,3 +384,4 @@ class Router:
         else:        # 400 / 404 / 422 ... this model likely can't serve requests at all
             mgr.pause_model(slot.provider, slot.model, 600, text)
             exclude.add(tgt)
+# Updated 2026-10-28
