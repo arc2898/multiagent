@@ -661,3 +661,4 @@ class SettingsScreen(Screen):
             self._pw_set()
         elif bid == "pw-clear":
             self._pw_clear()
+# Updated 2026-10-28
