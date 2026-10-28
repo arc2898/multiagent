@@ -63,3 +63,4 @@ echo MultiAgent's files were not found next to this launcher.
 echo Expected: "%MA_ROOT%\multiagent"
 echo Keep the "bin" folder inside the extracted MultiAgent folder.
 exit /b 1
+rem Updated 2026-10-28
