@@ -343,3 +343,4 @@ def open_default() -> tuple[Vault, Prefs]:
         return Vault(d / "keys.json"), Prefs(d / "settings.json")
     except VaultError as e:
         raise SystemExit(f"{e}\nFix or delete that file and start again.")
+# Updated 2026-10-28
