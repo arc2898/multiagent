@@ -318,3 +318,4 @@ def _first_line(result: str) -> str:
         return "(no output)"
     extra = f"  (+{len(lines) - 1} lines)" if len(lines) > 1 else ""
     return lines[0][:160] + extra
+# Updated 2026-10-28
