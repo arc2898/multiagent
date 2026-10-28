@@ -133,3 +133,4 @@ def run_in_shell(shell: Shell, command: str, cwd: str, timeout: int = 60) -> str
         raise
     err_block = f"--- stderr ---\n{err}" if err.strip() else ""
     return f"[{shell.name}] exit code {proc.returncode}\n{out}{err_block}"
+# Updated 2026-10-28
