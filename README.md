@@ -256,3 +256,5 @@ thinking level, dispatcher, briefs, colour scheme, mode and auto-switch, cancel 
   keeps casual readers out of your key file; it is not a substitute for disk encryption.
 - A project file named like a Python package (`requests.py`, say) cannot shadow MultiAgent's own imports: the launcher
   takes the current folder off Python's search path.
+
+Updated 2026-10-28
