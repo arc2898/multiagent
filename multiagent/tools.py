@@ -248,3 +248,4 @@ class Tools:
         except media.MediaError as e:
             return f"error: {e}"
         return "screenshot captured; it is attached to the next message"
+# Updated 2026-10-28
