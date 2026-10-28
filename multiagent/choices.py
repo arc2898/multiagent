@@ -75,3 +75,4 @@ def parse_key_order(value) -> str:
     if text in KEY_ORDERS:
         return text
     raise ValueError(f"key rotation must be {' or '.join(KEY_ORDERS)}")
+# Updated 2026-10-28
