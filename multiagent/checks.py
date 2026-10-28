@@ -51,3 +51,4 @@ def old_textual_hint() -> str | None:
     want = ".".join(str(n) for n in TEXTUAL_TESTED)
     return (f"Your Textual ({have}) is older than {want}, the oldest version MultiAgent was tested with, so parts of the "
             f'screen may not work. Update it:  "{sys.executable}" -m pip install -U "textual>={want}"')
+# Updated 2026-10-28
