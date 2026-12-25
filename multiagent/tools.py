@@ -237,7 +237,10 @@ class Tools:
             for fn in fns:
                 fp = Path(dp) / fn
                 try:
-                    if fp.stat().st_size > MAX_GREP_FILE_BYTES:
+                    resolved = fp.resolve()
+                    if resolved != self.root and self.root not in resolved.parents:
+                        continue
+                    if resolved.stat().st_size > MAX_GREP_FILE_BYTES:
                         skipped_large += 1
                         continue
                     with fp.open("r", encoding="utf-8", errors="replace") as stream:
