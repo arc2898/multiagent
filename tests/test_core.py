@@ -74,6 +74,28 @@ class QuotaTests(unittest.TestCase):
         self.assertEqual(slot.day_tok, 37)
         self.assertEqual(slot.total_tok, 37)
 
+    def test_concurrent_quota_release_is_accounted(self):
+        manager = QuotaManager({"provider": {"keys": ["test-key"]}})
+        errors = []
+
+        def use_slot():
+            try:
+                slot, ticket, _ = manager.pick([("provider", "model")], 1)
+                manager.release(slot, ticket, 2)
+            except Exception as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=use_slot) for _ in range(40)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(errors, [])
+        slot = manager.slots[("provider", "test-key", "model")]
+        self.assertEqual(slot.in_flight, 0)
+        self.assertEqual(slot.day_tok, 80)
+        self.assertEqual(slot.total_tok, 80)
+
     def test_shared_limit_applies_across_models(self):
         manager = QuotaManager({
             "provider": {"keys": ["test-key"], "shared_limits": {"rpm": 1}}
