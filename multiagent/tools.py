@@ -199,7 +199,8 @@ class Tools:
         self._remember(p)
         try:
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(content, encoding="utf-8", newline="")
+            with p.open("w", encoding="utf-8", newline="") as stream:
+                stream.write(content)
         finally:
             self.version += 1          # the UI polls this: bump again now that the file really has its new content
         return f"wrote {len(content)} chars to {path}"
@@ -214,7 +215,8 @@ class Tools:
             return f"error: old_text appears {n} times; include more context to make it unique"
         self._remember(p)
         try:
-            p.write_text(text.replace(old_text, new_text, 1), encoding="utf-8", newline="")
+            with p.open("w", encoding="utf-8", newline="") as stream:
+                stream.write(text.replace(old_text, new_text, 1))
         finally:
             self.version += 1
         return f"edited {path}"
