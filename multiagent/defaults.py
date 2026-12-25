@@ -186,10 +186,10 @@ DEFAULT_CONFIG = {
     "mode": "code",
     "effort": "auto",
     "shell": None,
-    "max_steps": 40,
-    "research_steps": 25,
+    "max_steps": 60,
+    "research_steps": 30,
     "max_tokens": 4096,
-    "max_wait_seconds": 30,
+    "max_wait_seconds": 90,
     "context_chars": 300000
   },
   "media": {
