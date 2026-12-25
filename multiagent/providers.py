@@ -328,7 +328,7 @@ class AnthropicProvider(Provider):
             payload.update(extra)
         headers = {"x-api-key": api_key, "anthropic-version": self.VERSION, "content-type": "application/json",
                    **self.extra_headers}
-        data, hdrs = _post(f"{self.base_url}/v1/messages", headers, payload, self.timeout)
+        data, hdrs = _post(f"{self.base_url}/v1/messages", headers, payload, self.timeout, self._session())
         text, calls = [], []
         for b in data.get("content", []):
             if b.get("type") == "text":
