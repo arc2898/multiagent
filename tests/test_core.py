@@ -7,6 +7,7 @@ from email.utils import format_datetime
 from multiagent.messages import IMAGE_TOKENS, estimate_tokens, strip_old_images
 from multiagent.providers import OpenAICompatProvider, _retry_after, _retry_from_body
 from multiagent.quota import QuotaManager, parse_duration
+from multiagent.shells import child_env
 
 
 class MessageTests(unittest.TestCase):
@@ -79,6 +80,20 @@ class QuotaTests(unittest.TestCase):
         self.assertFalse(ready)
         self.assertGreater(wait, 0)
 
+
+class SecurityTests(unittest.TestCase):
+    def test_child_environment_filters_common_credentials(self):
+        env = {
+            "PATH": "/usr/bin",
+            "CI": "true",
+            "GEMINI_API_KEY": "secret",
+            "GEMINI_API_KEY_2": "secret2",
+            "HF_TOKEN": "token",
+            "AWS_SECRET_ACCESS_KEY": "secret3",
+            "MULTIAGENT_PASSWORD": "vault-password",
+        }
+        result = child_env(env)
+        self.assertEqual(result, {"PATH": "/usr/bin", "CI": "true"})
 
 if __name__ == "__main__":
     unittest.main()
