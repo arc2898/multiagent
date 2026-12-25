@@ -1,6 +1,9 @@
 """Fast, dependency-light tests for quota and provider primitives."""
 import threading
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from datetime import datetime, timezone
 from email.utils import format_datetime
 
@@ -8,6 +11,7 @@ from multiagent.messages import IMAGE_TOKENS, estimate_tokens, strip_old_images
 from multiagent.providers import OpenAICompatProvider, _retry_after, _retry_from_body
 from multiagent.quota import QuotaManager, parse_duration
 from multiagent.shells import child_env
+from multiagent.tools import Tools
 
 
 class MessageTests(unittest.TestCase):
@@ -82,6 +86,25 @@ class QuotaTests(unittest.TestCase):
 
 
 class SecurityTests(unittest.TestCase):
+    def test_sensitive_tool_is_denied_without_approval_handler(self):
+        calls = []
+        tools = Tools.__new__(Tools)
+        tools.settings = SimpleNamespace(auto_approve=False)
+        tools.approve = None
+        tools.extras = {}
+        tools.t_write_file = lambda **kwargs: calls.append(kwargs) or "written"
+        result = tools.call("write_file", {"path": "secret.txt", "content": "x"}, allowed=["write_file"])
+        self.assertIn("approval is required", result)
+        self.assertEqual(calls, [])
+
+    def test_read_file_streams_requested_line_range(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.txt"
+            path.write_text("one\\ntwo\\nthree\\n", encoding="utf-8")
+            tools = Tools.__new__(Tools)
+            tools.root = Path(directory).resolve()
+            self.assertEqual(tools.t_read_file("sample.txt", start_line=2, end_line=3), "2\\ttwo\\n3\\tthree")
+
     def test_child_environment_filters_common_credentials(self):
         env = {
             "PATH": "/usr/bin",
