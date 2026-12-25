@@ -24,7 +24,7 @@ class MessageTests(unittest.TestCase):
             {"role": "user", "content": [{"type": "text", "text": "three"}, {"type": "image"}]},
         ]
         strip_old_images(messages, keep=2)
-        self.assertNotIn("image", [p.get("type") for p in messages[0]["content"]])
+        self.assertIsInstance(messages[0]["content"], str)
         self.assertIn("earlier image omitted", messages[0]["content"])
         self.assertTrue(all(any(p.get("type") == "image" for p in m["content"]) for m in messages[1:]))
 
