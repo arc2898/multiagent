@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -72,12 +73,15 @@ def default_shell(shells: dict[str, Shell], preferred: str | None = None) -> str
     return next(iter(shells))
 
 
-SECRET_VARS = {"MULTIAGENT_PASSWORD"}     # MultiAgent's own secret: a command the agent runs has no use for it
+SECRET_VARS = {"MULTIAGENT_PASSWORD"}
+SECRET_ENV_SUFFIX = re.compile(r"(?:API[_-]?KEY|ACCESS[_-]?KEY|TOKEN|SECRET|PASSWORD|PRIVATE[_-]?KEY)(?:_\d+)?$", re.I)
 
 
 def child_env(environ=None) -> dict[str, str]:
-    """The environment commands run with: yours, minus MultiAgent's key-vault password (case-insensitive, for Windows)."""
-    return {k: v for k, v in (os.environ if environ is None else environ).items() if k.upper() not in SECRET_VARS}
+    """Copy the environment without common credentials or MultiAgent's key-vault password."""
+    source = os.environ if environ is None else environ
+    return {k: v for k, v in source.items()
+            if k.upper() not in SECRET_VARS and not SECRET_ENV_SUFFIX.search(k)}
 
 
 def stop_tree(proc: subprocess.Popen, grace: float = 1.0) -> None:
