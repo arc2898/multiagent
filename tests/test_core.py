@@ -100,10 +100,10 @@ class SecurityTests(unittest.TestCase):
     def test_read_file_streams_requested_line_range(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.txt"
-            path.write_text("one\\ntwo\\nthree\\n", encoding="utf-8")
+            path.write_text("one\ntwo\nthree\n", encoding="utf-8")
             tools = Tools.__new__(Tools)
             tools.root = Path(directory).resolve()
-            self.assertEqual(tools.t_read_file("sample.txt", start_line=2, end_line=3), "2\\ttwo\\n3\\tthree")
+            self.assertEqual(tools.t_read_file("sample.txt", start_line=2, end_line=3), "2\ttwo\n3\tthree")
 
     def test_child_environment_filters_common_credentials(self):
         env = {
