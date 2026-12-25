@@ -353,6 +353,11 @@ class QuotaManager:
             for sk in [k for k in self.shared if k[0] == provider and k[1] not in live]:
                 del self.shared[sk]
 
+    def release(self, slot: Slot, ticket: list, actual: int | None) -> None:
+        """Reconcile a completed request while holding the same lock used by reservations."""
+        with self.lock:
+            slot.release(ticket, actual)
+
     def status(self, provider: str, model: str, est: int = 1) -> tuple[bool, float, float]:
         """(ready, headroom, wait) for one model: ready if some key can take a request right now; headroom is that
         key's free capacity (0..1, the best one if several); wait is the shortest delay otherwise (INF: never)."""

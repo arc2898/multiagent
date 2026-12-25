@@ -18,7 +18,7 @@ import time
 import wave
 from pathlib import Path
 
-from .shells import child_env      # programs started from here get the environment without MultiAgent's own password
+from .shells import child_env      # subprocesses do not inherit provider credentials or the vault password
 
 MAX_SIDE = 1568
 MAX_BYTES = 4_000_000

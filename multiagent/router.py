@@ -311,12 +311,13 @@ class Router:
                     mgr.emit("wait", f"all slots limited - waiting {fmt_wait(wait)} for quota")
                     announced = True
                 step = min(wait + 0.05, 1.0)
-                time.sleep(step)
+                if self.cancel.wait(step):
+                    raise Cancelled()
                 waited += step
                 continue
             provider = self.cfg.providers.get(slot.provider)
             if provider is None:            # its last key was removed in Settings while this request was queued
-                slot.release(ticket, 0)
+                mgr.release(slot, ticket, 0)
                 exclude.add((slot.provider, slot.model))
                 continue
             mgr.emit("call", f"{slot.provider}/{slot.model}  key {slot.entry.label}")
@@ -324,14 +325,14 @@ class Router:
             try:
                 res = call(provider, slot, ctx)
             except ProviderError as e:
-                slot.release(ticket, 0)
+                mgr.release(slot, ticket, 0)
                 errors.append(f"{slot.provider}/{slot.model}: {e}")
                 self._on_error(e, slot, exclude, ctx, tools, soft)
                 continue
             except BaseException:
-                slot.release(ticket, 0)
+                mgr.release(slot, ticket, 0)
                 raise
-            slot.release(ticket, used_tokens(res.get("usage") or {}) if isinstance(res, dict) else None)
+            mgr.release(slot, ticket, used_tokens(res.get("usage") or {}) if isinstance(res, dict) else None)
             if isinstance(res, dict) and res.get("headers"):
                 slot.apply_headers(res["headers"], time.time())
             return res, slot
@@ -375,8 +376,8 @@ class Router:
             else:
                 slot.cool(e.retry_after or 30, "rate limited", shared=shared)
                 mgr.emit("limit", f"{where}: rate limited ({fmt_wait(e.retry_after or 30)})")
-        elif s is None or s >= 500:
-            slot.cool(8, text)
+        elif s == 408 or s is None or s >= 500:
+            slot.cool(e.retry_after or (5 if s == 408 else 8), text)
             mgr.emit("error", f"{tgt[0]}/{tgt[1]}: {text[:100]}")
         elif soft:   # e.g. a text-only model got an image: skip it for this request, don't disable it
             exclude.add(tgt)

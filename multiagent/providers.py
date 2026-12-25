@@ -11,9 +11,14 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
 import requests
+from requests.adapters import HTTPAdapter
 
 from .choices import EFFORTS
 from .messages import parts, text_of
@@ -32,15 +37,30 @@ def _retry_from_body(text: str) -> float | None:
     return float(m.group(1)) if m else None
 
 
+def _retry_after(value, now: float | None = None) -> float | None:
+    """Parse Retry-After as seconds or an HTTP date (RFC 7231)."""
+    if value is None:
+        return None
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        pass
+    try:
+        target = parsedate_to_datetime(str(value))
+        if target.tzinfo is None:
+            target = target.replace(tzinfo=timezone.utc)
+        current = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc)
+        return max(0.0, (target.astimezone(timezone.utc) - current).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def _raise_for(resp: requests.Response, hdrs: dict) -> None:
     if resp.status_code < 400:
         return
-    ra = None
-    try:
-        ra = float(hdrs["retry-after"]) if "retry-after" in hdrs else None
-    except ValueError:
-        pass
-    ra = ra or _retry_from_body(resp.text)
+    ra = _retry_after(hdrs.get("retry-after"))
+    if ra is None:
+        ra = _retry_from_body(resp.text)
     raise ProviderError(f"HTTP {resp.status_code}: {resp.text[:600]}", status=resp.status_code, retry_after=ra)
 
 
@@ -98,9 +118,10 @@ def network_message(e: Exception, url: str) -> str:
     return f"network error: {e}"
 
 
-def _post(url: str, headers: dict, payload: dict, timeout: float):
+def _post(url: str, headers: dict, payload: dict, timeout: float, session=None):
     try:
-        resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+        client = session or requests
+        resp = client.post(url, headers=headers, json=payload, timeout=timeout)
     except requests.RequestException as e:
         raise ProviderError(network_message(e, url), status=None) from e
     hdrs = {k.lower(): v for k, v in resp.headers.items()}
@@ -124,6 +145,19 @@ class Provider:
         # Gemini's OpenAI endpoint wants a name on tool results; strict servers may reject the extra field.
         self.send_tool_name = ("generativelanguage.googleapis.com" in self.base_url) if send_tool_name is None \
             else send_tool_name
+        # requests.Session is not safe to share across threads. A small pool per worker keeps
+        # keep-alive connections reusable without introducing cross-thread mutable state.
+        self._local = threading.local()
+
+    def _session(self) -> requests.Session:
+        session = getattr(self._local, "session", None)
+        if session is None:
+            session = requests.Session()
+            adapter = HTTPAdapter(pool_connections=8, pool_maxsize=8, max_retries=0)
+            session.mount("https://", adapter)
+            session.mount("http://", adapter)
+            self._local.session = session
+        return session
 
     def complete(self, api_key, model, messages, tools, max_tokens=4096, effort=None, extra=None) -> dict:
         raise NotImplementedError
@@ -136,7 +170,7 @@ class Provider:
         """Generic authenticated JSON POST (used for configurable media endpoints, e.g. NVIDIA genai)."""
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
                    "Accept": "application/json", **self.extra_headers}
-        return _post(url, headers, payload, self.timeout)
+        return _post(url, headers, payload, self.timeout, self._session())
 
     def transcribe(self, api_key, model, audio: bytes, language: str | None = None) -> str:
         raise ProviderError(f"provider '{self.name}' does not support transcription", status=400)
@@ -189,7 +223,7 @@ class OpenAICompatProvider(Provider):
         if extra:
             payload.update(extra)
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", **self.extra_headers}
-        data, hdrs = _post(f"{self.base_url}/chat/completions", headers, payload, self.timeout)
+        data, hdrs = _post(f"{self.base_url}/chat/completions", headers, payload, self.timeout, self._session())
         try:
             msg = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as e:
@@ -208,7 +242,7 @@ class OpenAICompatProvider(Provider):
     def list_models(self, api_key: str) -> list[dict]:
         headers = {"Authorization": f"Bearer {api_key}", **self.extra_headers}
         try:
-            resp = requests.get(f"{self.base_url}/models", headers=headers, timeout=min(self.timeout, 25))
+            resp = self._session().get(f"{self.base_url}/models", headers=headers, timeout=min(self.timeout, 25))
         except requests.RequestException as e:
             raise ProviderError(network_message(e, self.base_url)) from e
         hdrs = {k.lower(): v for k, v in resp.headers.items()}
@@ -232,8 +266,8 @@ class OpenAICompatProvider(Provider):
             form["language"] = language
         headers = {"Authorization": f"Bearer {api_key}", **self.extra_headers}
         try:
-            resp = requests.post(f"{self.base_url}/audio/transcriptions", headers=headers, data=form,
-                                 files={"file": ("audio.wav", audio, "audio/wav")}, timeout=self.timeout)
+            resp = self._session().post(f"{self.base_url}/audio/transcriptions", headers=headers, data=form,
+                                        files={"file": ("audio.wav", audio, "audio/wav")}, timeout=self.timeout)
         except requests.RequestException as e:
             raise ProviderError(network_message(e, self.base_url)) from e
         hdrs = {k.lower(): v for k, v in resp.headers.items()}
@@ -294,7 +328,7 @@ class AnthropicProvider(Provider):
             payload.update(extra)
         headers = {"x-api-key": api_key, "anthropic-version": self.VERSION, "content-type": "application/json",
                    **self.extra_headers}
-        data, hdrs = _post(f"{self.base_url}/v1/messages", headers, payload, self.timeout)
+        data, hdrs = _post(f"{self.base_url}/v1/messages", headers, payload, self.timeout, self._session())
         text, calls = [], []
         for b in data.get("content", []):
             if b.get("type") == "text":
