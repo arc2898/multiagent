@@ -117,8 +117,11 @@ class Tools:
         fn = extra[1] if extra else getattr(self, f"t_{name}", None)
         if fn is None:
             return f"error: unknown tool '{name}'"
-        if self._needs_approval(name) and not self.settings.auto_approve and self.approve and not self.approve(name, args):
-            return "error: user denied this action"
+        if self._needs_approval(name) and not self.settings.auto_approve:
+            if self.approve is None:
+                return "error: approval is required but no approval handler is configured"
+            if not self.approve(name, args):
+                return "error: user denied this action"
         try:
             out = fn(**args)
         except TypeError as e:
