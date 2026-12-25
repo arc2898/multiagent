@@ -311,7 +311,8 @@ class Router:
                     mgr.emit("wait", f"all slots limited - waiting {fmt_wait(wait)} for quota")
                     announced = True
                 step = min(wait + 0.05, 1.0)
-                time.sleep(step)
+                if self.cancel.wait(step):
+                    raise Cancelled()
                 waited += step
                 continue
             provider = self.cfg.providers.get(slot.provider)

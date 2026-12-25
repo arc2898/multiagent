@@ -142,6 +142,19 @@ MultiAgent tracks API usage and handles provider responses independently.
 
 Where available, actual rate-limit information is collected from provider response headers.
 
+## Efficiency and long-running tasks
+
+MultiAgent keeps long tasks more resilient without pretending to increase provider quotas:
+
+- Provider HTTP connections are pooled per worker thread, reducing repeated TLS and connection setup.
+- Conversation checkpoints are written atomically with owner-only file permissions where supported.
+- The user's task is checkpointed before the first provider request, and tool results are checkpointed during execution.
+- Quota waits are interruptible; cancellation does not have to wait for a sleep interval to finish.
+- File reads stop at the tool-output budget, and grep streams files while skipping files larger than 2 MB.
+- Use `/compact` to replace a long transcript with a task-focused summary when the retained context becomes large.
+
+Provider-side request and token limits remain unchanged. MultiAgent improves how efficiently it uses available capacity; it does not circumvent provider restrictions.
+
 ## Install
 
 MultiAgent requires Python 3.9 or newer.

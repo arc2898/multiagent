@@ -12,6 +12,7 @@ from . import websearch
 from .shells import Shell, run_in_shell
 
 MAX_OUT = 20_000
+MAX_GREP_FILE_BYTES = 2_000_000
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".mypy_cache", ".multiagent"}
 NEEDS_APPROVAL = {"write_file", "edit_file", "run_command", "screenshot"}
 WEB_TOOLS = {"web_search", "fetch_url"}
@@ -173,9 +174,25 @@ class Tools:
 
     # -- tools -------------------------------------------------------------------------
     def t_read_file(self, path, start_line=None, end_line=None):
-        lines = self._path(path).read_text(errors="replace").splitlines()
-        s = max((start_line or 1) - 1, 0)
-        return "\n".join(f"{i + 1}\t{l}" for i, l in enumerate(lines[s:end_line or len(lines)], start=s))
+        """Read only the requested range and stop once the tool-output budget is reached."""
+        p = self._path(path)
+        start = max(int(start_line or 1), 1)
+        end = int(end_line) if end_line is not None else None
+        out, used = [], 0
+        with p.open("r", encoding="utf-8", errors="replace") as stream:
+            for _ in range(start - 1):
+                if next(stream, None) is None:
+                    return ""
+            for number, line in enumerate(stream, start):
+                if end is not None and number > end:
+                    break
+                value = f"{number}\t{line.rstrip(chr(10) + chr(13))}"
+                if used + len(value) > MAX_OUT:
+                    out.append("...[output truncated; use start_line/end_line to read a smaller range]")
+                    break
+                out.append(value)
+                used += len(value) + 1
+        return "\n".join(out)
 
     def t_write_file(self, path, content):
         p = self._path(path)
@@ -209,25 +226,37 @@ class Tools:
 
     def t_grep(self, pattern, path=None):
         rx, base, hits = re.compile(pattern), self._path(path), []
+        skipped_large = 0
         for dp, dns, fns in os.walk(base):
             dns[:] = [d for d in dns if d not in SKIP_DIRS]
             for fn in fns:
                 fp = Path(dp) / fn
                 try:
-                    for i, line in enumerate(fp.read_text(encoding="utf-8").splitlines(), 1):
-                        if rx.search(line):
-                            hits.append(f"{fp.relative_to(self.root)}:{i}:{line.strip()[:200]}")
-                            if len(hits) >= 200:
-                                return "\n".join(hits) + "\n...[200 match limit]"
-                except (UnicodeDecodeError, OSError):
+                    if fp.stat().st_size > MAX_GREP_FILE_BYTES:
+                        skipped_large += 1
+                        continue
+                    with fp.open("r", encoding="utf-8", errors="replace") as stream:
+                        for i, line in enumerate(stream, 1):
+                            if rx.search(line):
+                                hits.append(f"{fp.relative_to(self.root)}:{i}:{line.strip()[:200]}")
+                                if len(hits) >= 200:
+                                    return "\n".join(hits) + "\n...[200 match limit]"
+                except OSError:
                     continue
-        return "\n".join(hits) or "no matches"
+        result = "\n".join(hits) or "no matches"
+        if skipped_large:
+            result += f"\n...[skipped {skipped_large} files larger than {MAX_GREP_FILE_BYTES // 1_000_000} MB]"
+        return result
 
     def t_run_command(self, command, shell=None, timeout=60):
         name = shell or self.settings.shell
         if name not in self.shells:
             return f"error: unknown shell '{name}'. Available: {', '.join(self.shells)}"
-        return run_in_shell(self.shells[name], command, str(self.root), min(int(timeout), 600))
+        try:
+            seconds = max(1, min(int(timeout), 600))
+        except (TypeError, ValueError):
+            return "error: timeout must be an integer from 1 to 600 seconds"
+        return run_in_shell(self.shells[name], command, str(self.root), seconds)
 
     def t_web_search(self, query, n=6):
         return websearch.web_search(query, n, self.search_cfg)
