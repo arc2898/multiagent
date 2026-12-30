@@ -2,6 +2,7 @@
 import threading
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 from datetime import datetime, timezone
@@ -11,7 +12,9 @@ from multiagent.messages import IMAGE_TOKENS, estimate_tokens, strip_old_images
 from multiagent.providers import OpenAICompatProvider, _retry_after, _retry_from_body
 from multiagent.quota import QuotaManager, parse_duration
 from multiagent.shells import child_env
+from multiagent.store import _derive
 from multiagent.tools import Tools
+from multiagent import websearch
 
 
 class MessageTests(unittest.TestCase):
@@ -135,10 +138,35 @@ class SecurityTests(unittest.TestCase):
             "GEMINI_API_KEY_2": "secret2",
             "HF_TOKEN": "token",
             "AWS_SECRET_ACCESS_KEY": "secret3",
+            "AWS_ACCESS_KEY_ID": "secret4",
+            "GOOGLE_APPLICATION_CREDENTIALS": "/tmp/gcp.json",
+            "SSH_AUTH_SOCK": "/tmp/agent.sock",
+            "GIT_CREDENTIALS": "secret5",
             "MULTIAGENT_PASSWORD": "vault-password",
         }
         result = child_env(env)
         self.assertEqual(result, {"PATH": "/usr/bin", "CI": "true"})
+
+    def test_private_host_check_fails_closed_on_resolution_error(self):
+        with patch.object(websearch.socket, "getaddrinfo", side_effect=OSError("dns unavailable")):
+            self.assertTrue(websearch.is_private_host("unknown.example"))
+
+    def test_fetch_rejects_redirect_to_private_host(self):
+        response = SimpleNamespace(
+            is_redirect=True, is_permanent_redirect=False,
+            headers={"Location": "http://127.0.0.1/admin"}, close=lambda: None,
+        )
+        with patch.object(websearch, "is_private_host", side_effect=[False, False, True]), \
+                patch.object(websearch.requests, "get", return_value=response) as get:
+            result = websearch.fetch_url("https://example.com/start")
+        self.assertIn("private/local", result)
+        get.assert_called_once()
+
+    def test_vault_kdf_parameters_are_bounded(self):
+        with self.assertRaises(ValueError):
+            _derive("password", b"salt", {"name": "scrypt", "n": 2 ** 40, "r": 8, "p": 1})
+        with self.assertRaises(ValueError):
+            _derive("password", b"salt", {"name": "pbkdf2", "iter": 10 ** 12})
 
 if __name__ == "__main__":
     unittest.main()

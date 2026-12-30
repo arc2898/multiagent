@@ -104,11 +104,17 @@ def web_search(query: str, n: int = 6, cfg: dict | None = None) -> str:
 def is_private_host(host: str) -> bool:
     try:
         infos = socket.getaddrinfo(host, None)
-    except socket.gaierror:
-        return False
+    except (socket.gaierror, OSError):
+        # Fail closed: an address we cannot verify must not be fetched.
+        return True
+    if not infos:
+        return True
     for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except (ValueError, IndexError, TypeError):
+            return True
+        if not ip.is_global:
             return True
     return False
 
@@ -120,9 +126,30 @@ def fetch_url(url: str, max_chars: int = 8000, start: int = 0, allow_private: bo
     if not allow_private and is_private_host(u.hostname):
         return "error: refusing to fetch a private/local address (set search.allow_private to allow)"
     try:
-        r = requests.get(url, headers={"User-Agent": UA, "Accept": "text/html,text/plain,application/json,*/*;q=0.5"},
-                         timeout=20, stream=True)
-        r.raise_for_status()
+        current_url = url
+        r = None
+        for redirect_count in range(6):
+            current = urllib.parse.urlparse(current_url)
+            if current.scheme not in ("http", "https") or not current.hostname:
+                return "error: refusing redirect to an unsupported URL"
+            if not allow_private and is_private_host(current.hostname):
+                return "error: refusing redirect to a private/local address"
+            r = requests.get(current_url,
+                             headers={"User-Agent": UA, "Accept": "text/html,text/plain,application/json,*/*;q=0.5"},
+                             timeout=20, stream=True, allow_redirects=False)
+            if r.is_redirect or r.is_permanent_redirect:
+                location = r.headers.get("Location")
+                r.close()
+                if not location:
+                    return "error: redirect response did not include a location"
+                if redirect_count == 5:
+                    return "error: too many redirects"
+                current_url = urllib.parse.urljoin(current_url, location)
+                continue
+            r.raise_for_status()
+            break
+        if r is None:
+            return "error: fetch failed"
         raw = b""
         for chunk in r.iter_content(65536):
             raw += chunk
@@ -130,6 +157,9 @@ def fetch_url(url: str, max_chars: int = 8000, start: int = 0, allow_private: bo
                 break
     except Exception as e:
         return f"error: fetch failed: {e}"
+    finally:
+        if r is not None:
+            r.close()
     ctype = r.headers.get("content-type", "").lower()
     if not any(t in ctype for t in ("html", "text", "json", "xml", "javascript")) and ctype:
         return f"error: unsupported content-type '{ctype}'"

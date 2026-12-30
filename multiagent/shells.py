@@ -73,12 +73,16 @@ def default_shell(shells: dict[str, Shell], preferred: str | None = None) -> str
     return next(iter(shells))
 
 
-SECRET_VARS = {"MULTIAGENT_PASSWORD"}
-SECRET_ENV_SUFFIX = re.compile(r"(?:API[_-]?KEY|ACCESS[_-]?KEY|TOKEN|SECRET|PASSWORD|PRIVATE[_-]?KEY)(?:_\d+)?$", re.I)
+SECRET_VARS = {
+    "MULTIAGENT_PASSWORD", "GOOGLE_APPLICATION_CREDENTIALS", "SSH_AUTH_SOCK", "SSH_AGENT_PID",
+}
+SECRET_ENV_SUFFIX = re.compile(
+    r"(?:API[_-]?KEY|ACCESS[_-]?KEY|TOKEN|SECRET|PASSWORD|PRIVATE[_-]?KEY|CREDENTIALS?)(?:[_-].*)?$", re.I
+)
 
 
 def child_env(environ=None) -> dict[str, str]:
-    """Copy the environment without common credentials or MultiAgent's key-vault password."""
+    """Copy the environment without common credentials, credential files, or SSH agent access."""
     source = os.environ if environ is None else environ
     return {k: v for k, v in source.items()
             if k.upper() not in SECRET_VARS and not SECRET_ENV_SUFFIX.search(k)}

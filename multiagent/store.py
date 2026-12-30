@@ -81,10 +81,23 @@ def split_keys(text: str) -> list[str]:
 # ------------------------------------------------------------------------------------------ crypto ---------
 def _derive(password: str, salt: bytes, kdf: dict) -> tuple[bytes, bytes]:
     pw = password.encode("utf-8")
-    if kdf["name"] == "scrypt":
-        raw = hashlib.scrypt(pw, salt=salt, n=kdf["n"], r=kdf["r"], p=kdf["p"], dklen=64, maxmem=128 * 1024 * 1024)
+    name = kdf.get("name")
+    if name == "scrypt":
+        n, r, p = kdf["n"], kdf["r"], kdf["p"]
+        if (not isinstance(n, int) or isinstance(n, bool) or n < 2 ** 14 or n > 2 ** 17 or n & (n - 1)
+                or not isinstance(r, int) or isinstance(r, bool) or not 1 <= r <= 16
+                or not isinstance(p, int) or isinstance(p, bool) or not 1 <= p <= 4
+                or 128 * n * r > 128 * 1024 * 1024):
+            raise ValueError("unsupported scrypt parameters")
+        raw = hashlib.scrypt(pw, salt=salt, n=n, r=r, p=p, dklen=64, maxmem=128 * 1024 * 1024)
+    elif name == "pbkdf2":
+        iterations = kdf["iter"]
+        if (not isinstance(iterations, int) or isinstance(iterations, bool)
+                or not 100_000 <= iterations <= 2_000_000):
+            raise ValueError("unsupported PBKDF2 parameters")
+        raw = hashlib.pbkdf2_hmac("sha256", pw, salt, iterations, dklen=64)
     else:
-        raw = hashlib.pbkdf2_hmac("sha256", pw, salt, kdf["iter"], dklen=64)
+        raise ValueError("unsupported key derivation function")
     return raw[:32], raw[32:]
 
 
