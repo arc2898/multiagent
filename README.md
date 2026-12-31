@@ -216,9 +216,12 @@ add-to-path.cmd remove
 Without the installation scripts:
 
 ```bash
+cd MultiAgent  # the extracted repository directory
 python3 -m pip install -r requirements.txt
 python3 -m multiagent -w /path/to/project
 ```
+
+This runs MultiAgent from the extracted source tree; installing `requirements.txt` installs dependencies, not a global `multiagent` command. Use the platform installation scripts above to add the command to your PATH.
 
 To select a specific Python interpreter:
 
@@ -435,10 +438,14 @@ MultiAgent stores its configuration, conversations and project-related data loca
 Conversations are stored inside the project directory:
 
 ```text
-.multagent/
+.multiagent/
 ```
 
-Add the actual `.multiagent/` directory to `.gitignore` to avoid committing conversation data.
+Add this entry to your project's `.gitignore` to avoid committing conversation data:
+
+```gitignore
+.multiagent/
+```
 
 API keys are stored in the local settings directory. Optional password protection encrypts saved keys, while environment-variable keys remain available without being stored as encrypted settings.
 

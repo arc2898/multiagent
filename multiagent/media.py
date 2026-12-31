@@ -1,7 +1,8 @@
 """Images, screen capture, microphone, speech.
 
-Everything platform-specific lives here and is dependency-light: Pillow / mss / sounddevice are optional
-(`pip install multiagent[media]`); Windows and WSL fall back to PowerShell for screenshots and speech.
+Everything platform-specific lives here and is dependency-light: Pillow is included with the core requirements;
+mss (screenshots) and sounddevice (microphone input) are optional (`pip install mss sounddevice`). Windows and WSL
+fall back to PowerShell for screenshots and speech.
 """
 from __future__ import annotations
 
